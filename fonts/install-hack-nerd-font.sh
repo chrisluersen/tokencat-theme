@@ -33,7 +33,18 @@ if [ "$actual_sha256" != "$EXPECTED_SHA256" ]; then
 fi
 
 STAGING="$(mktemp -d)"
-unzip -qo "$ZIP" -d "$STAGING"
+if command -v unzip >/dev/null 2>&1; then
+  unzip -qo "$ZIP" -d "$STAGING"
+else
+  # Some Git for Windows installations omit unzip.
+  archive="$ZIP"
+  target="$STAGING"
+  if command -v cygpath >/dev/null 2>&1; then
+    archive="$(cygpath -w "$ZIP")"
+    target="$(cygpath -w "$STAGING")"
+  fi
+  python -I -m zipfile -e "$archive" "$target"
+fi
 mkdir -p "$FONT_DIR"
 
 count=0
