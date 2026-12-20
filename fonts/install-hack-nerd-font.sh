@@ -33,7 +33,39 @@ if [ "$actual_sha256" != "$EXPECTED_SHA256" ]; then
 fi
 
 STAGING="$(mktemp -d)"
-unzip -qo "$ZIP" -d "$STAGING"
+if command -v unzip >/dev/null 2>&1; then
+  unzip -qo "$ZIP" -d "$STAGING"
+else
+  # Some Git for Windows installations omit unzip.
+  archive="$ZIP"
+  target="$STAGING"
+  if command -v cygpath >/dev/null 2>&1; then
+    archive="$(cygpath -w "$ZIP")"
+    target="$(cygpath -w "$STAGING")"
+  fi
+  python_bin=""
+  if command -v python3 >/dev/null 2>&1; then
+    python_bin="python3"
+  elif command -v python >/dev/null 2>&1; then
+    python_bin="python"
+  fi
+  if [ -z "$python_bin" ]; then
+    echo "unzip is missing and neither python3 nor python is on PATH; cannot extract $ZIP" >&2
+    exit 1
+  fi
+  "$python_bin" -I -m zipfile -e "$archive" "$target"
+fi
+
+# The registry entry below points at HackNerdFontMono-Regular.ttf, so refuse to
+# copy or register anything unless that exact file was extracted.
+if [ ! -e "$STAGING/HackNerdFontMono-Regular.ttf" ]; then
+  if compgen -G "$STAGING/HackNerdFontMono-*.ttf" >/dev/null; then
+    echo "archive is missing HackNerdFontMono-Regular.ttf, the file the registry entry points at" >&2
+  else
+    echo "no HackNerdFontMono TTF files found in archive" >&2
+  fi
+  exit 1
+fi
 mkdir -p "$FONT_DIR"
 
 count=0
@@ -42,10 +74,6 @@ for font in "$STAGING"/HackNerdFontMono-*.ttf; do
   cp -f "$font" "$FONT_DIR/"
   count=$((count + 1))
 done
-if [ "$count" -eq 0 ]; then
-  echo "no HackNerdFontMono TTF files found in archive" >&2
-  exit 1
-fi
 echo ">> Copied $count HackNerdFontMono TTF file(s) into $FONT_DIR"
 
 registry_status=0

@@ -106,6 +106,22 @@ class FontInstallerTests(unittest.TestCase):
             self.assertIn("Copied 1", result.stdout)
             self.assertIn("registry: success", result.stdout)
 
+    def test_extracts_with_python_when_unzip_is_missing(self):
+        temp, root, archive, font_dir, bin_dir = self.make_fixture(
+            {"HackNerdFontMono-Regular.ttf": "mono"}
+        )
+        with temp:
+            startup = root / "no-unzip.sh"
+            startup.write_text(
+                'command() { if [[ "$*" == "-v unzip" ]]; then return 1; fi; '
+                'builtin command "$@"; }; '
+                "unzip() { return 127; }",
+                encoding="utf-8",
+            )
+            result = self.run_installer(archive, font_dir, bin_dir, BASH_ENV=startup.as_posix())
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertEqual((font_dir / "HackNerdFontMono-Regular.ttf").read_bytes(), b"mono")
+
     def test_rejects_bad_checksum_before_extracting(self):
         temp, root, archive, font_dir, bin_dir = self.make_fixture(
             {"HackNerdFontMono-Regular.ttf": "mono"}
@@ -124,6 +140,33 @@ class FontInstallerTests(unittest.TestCase):
             result = self.run_installer(archive, font_dir, bin_dir)
             self.assertNotEqual(result.returncode, 0)
             self.assertIn("no HackNerdFontMono", result.stderr)
+
+    def test_fails_when_regular_mono_font_is_missing(self):
+        temp, root, archive, font_dir, bin_dir = self.make_fixture(
+            {"HackNerdFontMono-Bold.ttf": "bold"}
+        )
+        with temp:
+            result = self.run_installer(archive, font_dir, bin_dir)
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn("HackNerdFontMono-Regular.ttf", result.stderr)
+            self.assertFalse(font_dir.exists())
+
+    def test_prefers_python3_and_fails_when_no_interpreter(self):
+        temp, root, archive, font_dir, bin_dir = self.make_fixture(
+            {"HackNerdFontMono-Regular.ttf": "mono"}
+        )
+        with temp:
+            startup = root / "no-unzip-no-python.sh"
+            startup.write_text(
+                'command() { if [[ "$*" == "-v unzip" || "$*" == "-v python3" || "$*" == "-v python" ]]; '
+                'then return 1; fi; builtin command "$@"; }; '
+                "unzip() { return 127; };",
+                encoding="utf-8",
+            )
+            result = self.run_installer(archive, font_dir, bin_dir, BASH_ENV=startup.as_posix())
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn("neither python3 nor python", result.stderr)
+            self.assertFalse(font_dir.exists())
 
     def test_requires_font_dir_or_localappdata(self):
         temp, root, archive, font_dir, bin_dir = self.make_fixture(

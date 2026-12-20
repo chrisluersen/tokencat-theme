@@ -23,6 +23,16 @@ def _unique_mapping(loader, node, deep=False):
 UniqueSafeLoader.add_constructor(yaml.resolver.BaseResolver.DEFAULT_MAPPING_TAG, _unique_mapping)
 
 
+def _finite_yaml_float(loader, node):
+    number = loader.construct_yaml_float(node)
+    if not math.isfinite(number):
+        raise ValueError(f"non-finite YAML number: {node.value}")
+    return number
+
+
+UniqueSafeLoader.add_constructor("tag:yaml.org,2002:float", _finite_yaml_float)
+
+
 def strict_yaml(text):
     try:
         return yaml.load(text, Loader=UniqueSafeLoader)
