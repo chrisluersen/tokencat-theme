@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-12-19 — Font installer fails closed
+
+- `fonts/install-hack-nerd-font.sh`: extraction without `unzip` now prefers `python3`, then `python`, and fails with a clear message when neither is on PATH (it previously called `python` unconditionally, so a host with only `python3` failed mid-extract).
+- The installer now requires `HackNerdFontMono-Regular.ttf` — the file the Windows registry value points at — before it creates the font directory, copies anything, or writes the registry entry. An archive with other Mono faces but no Regular fails closed with nothing written.
+- Added two tests for those paths (missing Regular; no `unzip` and no Python). README updated.
+
 ## 2026-11-04 — Lucky with Agency banner
 
 - Tokencat now displays `Lucky` / `with` / `Agency`, centered within each row's available box space. The cat, box outline, 29×11 geometry and existing row colors are preserved.
